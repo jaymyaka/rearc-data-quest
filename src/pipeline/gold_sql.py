@@ -44,7 +44,17 @@ spark = get_spark()
 # value across its quarters, with a human-readable series label.
 # ---------------------------------------------------------------------------
 @dp.materialized_view(
-    comment="Gold Q2: best year per BLS series (largest Q01-Q04 sum), with label."
+    comment="Gold Q2: best year per BLS series (largest Q01-Q04 sum), with label.",
+    schema=(
+        "series_id STRING, "
+        "series_label STRING COMMENT 'Human-readable description of the series, "
+        "from pr.series series_title', "
+        "best_year INT, "
+        "summed_value DOUBLE COMMENT 'Sum of value across Q01-Q04 in the best year', "
+        "quarters_in_year BIGINT, "
+        "is_complete_year BOOLEAN COMMENT 'False when the best year has fewer "
+        "than 4 quarters of data'"
+    ),
 )
 def gold_q2_best_year_per_series():
     return spark.sql(

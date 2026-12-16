@@ -57,12 +57,13 @@ resources:
       schema: ${var.gold_schema}
       serverless: true
       continuous: false
-      development: true
+      # No per-pipeline "development" flag: it is deprecated. Deployment
+      # mode comes from the target (mode: development / production below).
       configuration:
         rearc.landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
       libraries:
         - glob:
-            include: ./src/pipeline/*.py
+            include: ./src/pipeline/**
       edition: ADVANCED
 
   jobs:
@@ -124,7 +125,3 @@ targets:
       host: https://dbc-23ee5bc9-bf5e.cloud.databricks.com
     variables:
       catalog: rearc_quest
-    resources:
-      pipelines:
-        rearc_pipeline:
-          development: false

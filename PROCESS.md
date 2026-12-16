@@ -663,3 +663,64 @@ Re-verification after the upgrades (VM):
   Jay's other projects, and changing it for this quest would be the
   wrong blast radius. On the VM, where the rehearsal uses the
   project venv, the warning is gone entirely.
+
+### 2026-12-16 - Databricks deployment (Free Edition, dev target)
+
+Deployed and run end to end in Jay's Free Edition workspace
+(dbc-23ee5bc9-bf5e, account jayapal.myaka99@gmail.com) with the
+Databricks CLI v1.31.0 from the Mac, profile "rearc" (OAuth).
+
+- Bundle validate: OK. One deprecation found and fixed during the
+  deploy: the pipeline "development" property is deprecated in favour
+  of target deployment modes; removed from the pipeline resource and
+  the prod override (targets already carry mode: development /
+  production). Validate now reports zero warnings.
+- Bundle deploy created the pipeline and both jobs. First deploy
+  failed on the pipeline library glob: single-asterisk patterns are
+  not supported in pipeline library includes; changed
+  ./src/pipeline/*.py to ./src/pipeline/** and redeployed clean.
+- Unity Catalog objects created ahead of the runs: schemas raw,
+  bronze (pre-existing), silver, gold in catalog "workspace", and the
+  MANAGED volume workspace.raw.landing.
+- Ingestion job, run 1: FAILED with SyntaxError on the notebook's
+  markdown header. Root cause, in two steps: (1) bare "# MAGIC" lines
+  are executed as Python in a Python notebook - markdown needs
+  "# MAGIC %md"; (2) with %md added but no "# COMMAND ----------"
+  separator, the bundle's notebook conversion made the WHOLE file
+  one markdown cell, so the job "succeeded" in 11 seconds having
+  executed nothing. Both fixed; the notebook is now a markdown cell
+  plus one code cell. Run 2 landed all 12 BLS files (sizes match the
+  local landing byte for byte) plus population/population.json, with
+  _manifest.json SHA-256 entries written by the workspace run itself.
+- Pipeline job: SUCCESS. All 12 datasets materialised in
+  workspace.gold (Free Edition single target schema, name-prefixed,
+  as documented). Live validation against the pre-computed answers:
+  Q1 mean 322069808.0, stddev_sample 4158441.040908095,
+  stddev_pop 3796119.936934378; Q2 283 series, PRS30006032
+  1994 / 14.6 / 4 quarters / complete, PRS32006212
+  1987 / 18.7 / 3 quarters / not complete; Q3 39 rows, population
+  present for 2013 (316128839), NULL for 2020 and 2025; layer counts
+  bronze 138729, silver 92449, silver population 11. All match local.
+- Expectation metrics from the pipeline event log (latest update):
+  silver_bls_observations - series_id_present, year_present,
+  period_present, period_valid, year_plausible, value_is_numeric:
+  92449 passed / 0 failed each, 0 dropped records;
+  silver_population - population_positive, year_present: 11 / 0;
+  silver_bls_series - series_id_present: 337 / 0.
+- Unity Catalog metadata: table comments and tags (layer=gold,
+  quest=rearc_data_quest) applied to all three Gold tables. Column
+  comments cannot be set with ALTER TABLE on materialized views, so
+  they now live in the pipeline definitions themselves (schema=
+  argument on the three primary materialized views) and are live in
+  the catalog after a refresh: mean_population, stddev_sample,
+  stddev_pop, series_label, summed_value, is_complete_year, value,
+  population all carry their comments.
+- Grants: sql/grants_and_metadata.sql grants read-only Gold access
+  to an "analysts" group. A workspace-local group "analysts" was
+  created, but Unity Catalog returned PRINCIPAL_DOES_NOT_EXIST for
+  it: UC grants require an account-level group, and workspace-local
+  groups are not valid UC principals. On this personal Free Edition
+  workspace there is no account group to grant to, so the GRANT
+  statements are documented and ready in the SQL file but not
+  applied. This is the same class of Free Edition compromise as the
+  single target schema, and is stated here rather than papered over.

@@ -45,7 +45,13 @@ TARGET_PERIOD = "Q01"
 # population, 2013-2018 inclusive.
 # ---------------------------------------------------------------------------
 @dp.materialized_view(
-    comment="Gold Q1: population mean and stddev (sample and pop), 2013-2018."
+    comment="Gold Q1: population mean and stddev (sample and pop), 2013-2018.",
+    schema=(
+        "years_included BIGINT, first_year INT, last_year INT, "
+        "mean_population DOUBLE COMMENT 'Mean annual US population, 2013-2018', "
+        "stddev_sample DOUBLE COMMENT 'Sample standard deviation (Spark STDDEV, n-1)', "
+        "stddev_pop DOUBLE COMMENT 'Population standard deviation (Spark STDDEV_POP, n)'"
+    ),
 )
 def gold_q1_population_stats():
     population = spark.read.table("silver_population").filter(
@@ -69,7 +75,13 @@ def gold_q1_population_stats():
 # joined with that year's population where available.
 # ---------------------------------------------------------------------------
 @dp.materialized_view(
-    comment="Gold Q3: PRS30006032 Q01 value by year, with population (left join)."
+    comment="Gold Q3: PRS30006032 Q01 value by year, with population (left join).",
+    schema=(
+        "series_id STRING, year INT, period STRING, "
+        "value DOUBLE COMMENT 'BLS value for PRS30006032 in Q01 of this year', "
+        "population BIGINT COMMENT 'US population for this year (DataUSA / ACS). "
+        "NULL where the API has no value'"
+    ),
 )
 def gold_q3_series_q01_population():
     observations = spark.read.table("silver_bls_observations").filter(

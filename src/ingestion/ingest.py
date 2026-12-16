@@ -1,4 +1,5 @@
 # Databricks notebook source
+# MAGIC %md
 # MAGIC # Ingestion: BLS productivity files + DataUSA population API
 # MAGIC
 # MAGIC What this does, in order:
@@ -13,6 +14,8 @@
 # MAGIC Run it as a Databricks Job (see databricks.yml) or interactively in a
 # MAGIC notebook. It is also plain Python: every Databricks-specific call is
 # MAGIC guarded, so the listing/manifest logic can be unit reviewed locally.
+
+# COMMAND ----------
 
 """Idempotent ingestion of BLS files and the DataUSA population API."""
 
