@@ -14,3 +14,8 @@ data_local/
 # Local rehearsal: landed data, outputs, logs and the local venv are
 # never committed. The harness scripts in local_run/ stay on disk only.
 local_run/
+
+# Local Spark run outputs
+spark-warehouse/
+metastore_db/
+derby.log
