@@ -1,0 +1,130 @@
+# Databricks Asset Bundle for the Rearc Data Quest.
+#
+# Deploy:   databricks bundle deploy -t dev
+# Run all:  databricks bundle run -t dev rearc_quest_all
+# Docs:     https://docs.databricks.com/en/dev-tools/bundles/
+#
+# Free Edition notes:
+# - Serverless is the default compute on Free Edition, so the jobs and
+#   the pipeline below do not name a cluster anywhere.
+# - Spark version: the pipeline code is written against the Apache
+#   Spark 4.3.0 Declarative Pipelines API (see pyproject.toml and the
+#   README Versions table). There is no cluster runtime to pin in this
+#   bundle: Databricks serverless runs its own managed Spark runtime,
+#   and the same pyspark.pipelines module on Databricks additionally
+#   provides the Lakeflow expectations the code uses via the shim in
+#   src/pipeline/_compat.py.
+# - The default catalog on a fresh Free Edition workspace is "workspace".
+#   If you create a dedicated catalog, override the catalog variable:
+#     databricks bundle deploy -t dev --var="catalog=rearc_quest"
+
+bundle:
+  name: rearc_data_quest
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the schemas and the Volume.
+    default: workspace
+  bronze_schema:
+    default: bronze
+  silver_schema:
+    default: silver
+  gold_schema:
+    default: gold
+  volume_name:
+    description: Volume (inside the catalog, schema "raw") that holds landed files.
+    default: landing
+  volume_schema:
+    default: raw
+  contact_email:
+    description: Contact email used in the BLS User-Agent header (BLS policy).
+    default: jayapal.myaka02@gmail.com
+  bls_base_url:
+    default: https://download.bls.gov/pub/time.series/pr/
+  population_api_url:
+    default: "https://honolulu-api.datausa.io/tesseract/data.jsonrecords?cube=acs_yg_total_population_1&drilldowns=Year%2CNation&locale=en&measures=Population"
+
+resources:
+  pipelines:
+    rearc_pipeline:
+      name: "rearc-quest-pipeline-${var.catalog}"
+      catalog: ${var.catalog}
+      # SDP pipelines write each layer into its own schema. The pipeline
+      # uses the target schema per dataset via the default schema plus
+      # schema-qualified names in a full deployment; on Free Edition the
+      # datasets land in the gold target schema and are organised by
+      # their bronze_ / silver_ / gold_ name prefixes. See PROCESS.md.
+      schema: ${var.gold_schema}
+      serverless: true
+      continuous: false
+      development: true
+      configuration:
+        rearc.landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+      libraries:
+        - glob:
+            include: ./src/pipeline/*.py
+      edition: ADVANCED
+
+  jobs:
+    ingest_job:
+      name: "rearc-quest-ingest"
+      tasks:
+        - task_key: ingest
+          notebook_task:
+            notebook_path: ./src/ingestion/ingest.py
+            base_parameters:
+              landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+          environment_key: serverless_env
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "4"
+      parameters:
+        - name: landing_path
+          default: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+
+    pipeline_job:
+      name: "rearc-quest-run-pipeline"
+      tasks:
+        - task_key: refresh_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.rearc_pipeline.id}
+            full_refresh: false
+
+    rearc_quest_all:
+      name: "rearc-quest-all (ingest, then pipeline)"
+      tasks:
+        - task_key: ingest
+          notebook_task:
+            notebook_path: ./src/ingestion/ingest.py
+            base_parameters:
+              landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+          environment_key: serverless_env
+        - task_key: refresh_pipeline
+          depends_on:
+            - task_key: ingest
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.rearc_pipeline.id}
+            full_refresh: false
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "4"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-23ee5bc9-bf5e.cloud.databricks.com
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-23ee5bc9-bf5e.cloud.databricks.com
+    variables:
+      catalog: rearc_quest
+    resources:
+      pipelines:
+        rearc_pipeline:
+          development: false

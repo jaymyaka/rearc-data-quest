@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rearc-data-quest"
+version = "0.1.0"
+description = "Rearc Data Quest: BLS productivity and US population on Databricks (Bronze/Silver/Gold, Spark Declarative Pipeline)"
+# Spark 4.3 needs Python 3.10 or later: pyspark 4.3.0 source itself
+# uses 3.10+ syntax and fails to import on 3.9.
+requires-python = ">=3.10"
+dependencies = ["requests>=2.32"]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "ruff>=0.17.7"]
+# Pinned exactly, not a range: the pipeline code is written against
+# the Spark 4.3.0 Declarative Pipelines API surface (materialized_view,
+# temporary_view, spark.read.table), and a different Spark version is
+# a different API to validate against. Bump deliberately, with a
+# local spark-pipelines run, not by accident.
+# pandas is capped below 3.0 on purpose: PySpark 4.3 warns at import
+# time that it "does not yet fully support pandas >= 3.0.0" and
+# recommends pandas < 3.0. The cap comes off when a Spark release
+# drops that warning.
+spark = ["pyspark==4.3.0", "pandas>=2.2,<3.0"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

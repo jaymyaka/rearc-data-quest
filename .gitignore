@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.databricks/
+dist/
+build/
+.DS_Store
+manifest_local.json
+data_local/
+# Local rehearsal: landed data, outputs, logs and the local venv are
+# never committed. The harness scripts in local_run/ stay on disk only.
+local_run/
