@@ -20,7 +20,7 @@ So this shim is the single place that papers over the difference:
 - On open-source Spark, each helper is a documented no-op: it returns
   the dataset function unchanged, so the pipeline still runs. The
   row-dropping rule is NOT lost there, because silver.py ALSO applies
-  it as an in-query filter (see silver_bls_observations). The
+  it as an in-query filter (see bls_observations (silver)). The
   warn-only rules are not filters anywhere; off Databricks they are
   checked by the local harness and by src/validation instead, which
   the comments in silver.py say out loud.

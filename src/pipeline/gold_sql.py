@@ -1,11 +1,11 @@
 """Gold layer, Spark SQL versions.
 
 Primary version in this file (it creates the Gold table):
-- Q2 gold_q2_best_year_per_series      (SQL primary)
+- Q2 q2_best_year_per_series           (SQL primary)
 
 Alternative versions in this file (temporary views, for comparison):
-- Q1 gold_q1_population_stats_alt_sql
-- Q3 gold_q3_series_q01_population_alt_sql
+- Q1 q1_population_stats_alt_sql
+- Q3 q3_series_q01_population_alt_sql
 
 The PySpark counterparts live in gold_pyspark.py. The same SQL also
 lives as standalone files under sql/ so a reviewer can read or run it
@@ -38,6 +38,9 @@ from _compat import get_spark  # noqa: E402
 
 spark = get_spark()
 
+# Upstream layer lives in its own schema; read it fully qualified.
+CATALOG = spark.conf.get("rearc.catalog", "workspace")
+
 
 # ---------------------------------------------------------------------------
 # Q2 PRIMARY (SQL): for every series, the year with the largest sum of
@@ -56,16 +59,16 @@ spark = get_spark()
         "than 4 quarters of data'"
     ),
 )
-def gold_q2_best_year_per_series():
+def q2_best_year_per_series():
     return spark.sql(
-        """
+        f"""
         WITH yearly AS (
           SELECT
             series_id,
             year,
             SUM(value) AS summed_value,
             COUNT(DISTINCT period) AS quarters_in_year
-          FROM silver_bls_observations
+          FROM {CATALOG}.silver.bls_observations
           WHERE period IN ('Q01', 'Q02', 'Q03', 'Q04')  -- Q05 is the annual
                                                         -- average: excluded
           GROUP BY series_id, year
@@ -87,7 +90,7 @@ def gold_q2_best_year_per_series():
           r.quarters_in_year,
           (r.quarters_in_year = 4) AS is_complete_year
         FROM ranked r
-        LEFT JOIN silver_bls_series s
+        LEFT JOIN {CATALOG}.silver.bls_series s
           ON s.series_id = r.series_id
         WHERE r.rank = 1
         """
@@ -101,9 +104,9 @@ def gold_q2_best_year_per_series():
 @dp.temporary_view(
     comment="Gold Q1 alternative (SQL): population stats 2013-2018. Primary is PySpark."
 )
-def gold_q1_population_stats_alt_sql():
+def q1_population_stats_alt_sql():
     return spark.sql(
-        """
+        f"""
         SELECT
           COUNT(population) AS years_included,
           MIN(year) AS first_year,
@@ -111,7 +114,7 @@ def gold_q1_population_stats_alt_sql():
           AVG(population) AS mean_population,
           STDDEV(population) AS stddev_sample,
           STDDEV_POP(population) AS stddev_pop
-        FROM silver_population
+        FROM {CATALOG}.silver.population
         WHERE year BETWEEN 2013 AND 2018
         """
     )
@@ -124,17 +127,17 @@ def gold_q1_population_stats_alt_sql():
 @dp.temporary_view(
     comment="Gold Q3 alternative (SQL): PRS30006032 Q01 with population. Primary is PySpark."
 )
-def gold_q3_series_q01_population_alt_sql():
+def q3_series_q01_population_alt_sql():
     return spark.sql(
-        """
+        f"""
         SELECT
           o.series_id,
           o.year,
           o.period,
           o.value,
           p.population
-        FROM silver_bls_observations o
-        LEFT JOIN silver_population p
+        FROM {CATALOG}.silver.bls_observations o
+        LEFT JOIN {CATALOG}.silver.population p
           ON p.year = o.year
         WHERE o.series_id = 'PRS30006032'
           AND o.period = 'Q01'

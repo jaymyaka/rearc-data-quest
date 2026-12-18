@@ -23,7 +23,7 @@ flowchart LR
     API["DataUSA population API<br/>full JSON response"] -->|HTTPS| ING
     ING["Ingestion job<br/>src/ingestion/ingest.py<br/>dynamic listing, manifest,<br/>SHA-256 skip-unchanged"] --> VOL
     VOL[("Unity Catalog Volume<br/>raw/landing: bls/ + population/")] --> BRONZE
-    subgraph SDP["Spark Declarative Pipeline"]
+    subgraph SDP["Spark Declarative Pipelines - one per layer, schema per layer"]
         BRONZE["Bronze<br/>faithful strings,<br/>_source_file, _ingested_at"] --> SILVER
         SILVER["Silver<br/>typed, trimmed, deduped,<br/>expectations, series labels"] --> GOLD
         GOLD["Gold<br/>q1_population_stats<br/>q2_best_year_per_series<br/>q3_series_q01_population"]

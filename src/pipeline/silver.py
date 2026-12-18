@@ -13,7 +13,7 @@ extension of Spark Declarative Pipelines; open-source Spark 4.3 does
 not have them. On Databricks the decorators below are the real thing.
 On open-source Spark they are no-ops, and enforcement is split:
 - The one row-dropping rule (value_is_numeric) is ALSO an in-query
-  filter in silver_bls_observations, so it holds on both runtimes.
+  filter in bls_observations (silver), so it holds on both runtimes.
 - The warn-only rules change no rows anywhere; off Databricks they
   are checked by the local rehearsal harness (which prints violation
   counts for the same rule names and expressions) and by
@@ -38,6 +38,9 @@ from _compat import expect_all, expect_or_drop, get_spark  # noqa: E402
 
 spark = get_spark()
 
+# Upstream layer lives in its own schema; read it fully qualified.
+CATALOG = spark.conf.get("rearc.catalog", "workspace")
+
 VALID_PERIODS = ("Q01", "Q02", "Q03", "Q04", "Q05")
 
 
@@ -52,11 +55,11 @@ VALID_PERIODS = ("Q01", "Q02", "Q03", "Q04", "Q05")
     }
 )
 @expect_or_drop("value_is_numeric", "value IS NOT NULL")
-def silver_bls_observations():
+def bls_observations():
     # IMPORTANT: filter to AllData BEFORE dedup. Bronze also contains
     # pr.data.0.Current, which repeats recent AllData rows. Reading both
     # would double-count. See PROCESS.md Decision Log, entry (e).
-    bronze = spark.read.table("bronze_bls_observations").filter(
+    bronze = spark.read.table(f"{CATALOG}.bronze.bls_observations").filter(
         F.col("_source_file").contains("pr.data.1.AllData")
     )
     typed = bronze.select(
@@ -80,11 +83,11 @@ def silver_bls_observations():
 
 @dp.materialized_view(comment="Silver: one row per series, with a human-readable label.")
 @expect_all({"series_id_present": "series_id IS NOT NULL"})
-def silver_bls_series():
-    series = spark.read.table("bronze_bls_series")
-    sectors = spark.read.table("bronze_dim_sector").select("sector_code", "sector_name")
-    measures = spark.read.table("bronze_dim_measure").select("measure_code", "measure_text")
-    durations = spark.read.table("bronze_dim_duration").select(
+def bls_series():
+    series = spark.read.table(f"{CATALOG}.bronze.bls_series")
+    sectors = spark.read.table(f"{CATALOG}.bronze.dim_sector").select("sector_code", "sector_name")
+    measures = spark.read.table(f"{CATALOG}.bronze.dim_measure").select("measure_code", "measure_text")
+    durations = spark.read.table(f"{CATALOG}.bronze.dim_duration").select(
         "duration_code", "duration_text"
     )
 
@@ -118,8 +121,8 @@ def silver_bls_series():
         "population_positive": "population > 0",
     }
 )
-def silver_population():
-    bronze = spark.read.table("bronze_population")
+def population():
+    bronze = spark.read.table(f"{CATALOG}.bronze.population")
     return (
         bronze.select(
             F.col("year").cast("int").alias("year"),

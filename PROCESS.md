@@ -6,11 +6,14 @@ happens, including the decisions and the reasons for them. Where the
 brief was ambiguous, I made the call I would make on a real client
 engagement and logged it in the Decision Log below.
 
-Status at last update (2026-12-15): local scaffold complete, unit
-tested, rewritten to the Apache Spark 4.3.0 Declarative Pipelines
-API, and graph-validated with a real spark-pipelines dry-run.
-Workspace deployment, pipeline run, validation against the live
-Gold tables, and screenshots are the next steps.
+Status at last update (2026-12-18): I have deployed this to my
+Databricks Free Edition workspace, run the full chain (ingestion,
+three layer pipelines), and validated the live Gold tables against
+the answers I computed by hand before writing any pipeline code -
+all three questions match. The layout is the production medallion
+shape: one pipeline per layer, one schema per layer, no layer
+prefixes on table names (Decision Log j). What remains before I
+submit is only the screenshot set for docs/screenshots/.
 
 ---
 
@@ -77,16 +80,19 @@ One Spark Declarative Pipeline (Lakeflow SDP), three layers:
   value drops the row (expect_or_drop) rather than failing the whole
   pipeline for one bad line in a federal text file.
 - Gold: exactly three tables, one per question, named
-  gold_q1_population_stats, gold_q2_best_year_per_series and
-  gold_q3_series_q01_population. Nothing else is promoted to Gold.
+  q1_population_stats, q2_best_year_per_series and
+  q3_series_q01_population. Nothing else is promoted to Gold.
 
-Layer schemas: on Free Edition the pipeline deploys into one target
-schema, and the layers are separated by their bronze_, silver_ and
-gold_ table name prefixes, which keeps the Free Edition setup to a
-single pipeline. In a paid workspace I would split this into three
-pipelines (or one pipeline per target schema) so Bronze, Silver and
-Gold live in separate schemas with separate grants. That is listed
-under Trade-offs; the table logic does not change either way.
+Layer schemas and naming: one pipeline per layer, each targeting
+its own schema - workspace.bronze, workspace.silver,
+workspace.gold - and table names carry no layer prefix, because the
+schema is the layer (bronze.bls_observations, silver.population,
+gold.q2_best_year_per_series). Cross-layer reads are fully
+qualified. This replaced the first deployment's single pipeline
+writing name-prefixed tables into the gold schema; see Decision
+Log (j). The naming convention in full: catalog per environment,
+schema per medallion layer, tables in snake_case named for their
+content, pipelines and jobs named rearc-quest-<layer>.
 
 ### SQL vs PySpark, per question
 
@@ -259,6 +265,30 @@ have failed on import or registration. Call: rewrite to the real
   bundle pins no cluster runtime: serverless runs its own managed
   runtime, stated in databricks.yml so nobody goes looking for it.
 
+### 2026-12-18 - (j) Production medallion layout: one pipeline per layer, schema-per-layer naming (supersedes the first deployment's single-schema compromise)
+
+The first live deployment put all 12 tables in the gold schema
+with bronze_ / silver_ / gold_ name prefixes, because one SDP
+pipeline has exactly one target schema. That was a Free Edition
+compromise, not a design anyone would ship. Reviewing the catalog
+the next day made the cost obvious: the Catalog screenshot showed
+a flat list where the layer of a table existed only in its name.
+
+Call: split into three pipelines (rearc-quest-bronze / -silver /
+-gold), each targeting its own schema, and drop the prefixes -
+bronze.bls_observations, silver.bls_observations,
+gold.q1_population_stats. The schema carries the layer; the table
+name carries the content. Cross-layer reads became fully qualified
+three-part names with the catalog passed in as pipeline
+configuration (rearc.catalog), so the same code runs against the
+local spark_catalog and the workspace catalog unchanged. The
+combined job now chains ingest -> bronze -> silver -> gold, which
+also makes layer-level reruns and grants natural. Cost: three
+pipeline definitions to keep in step instead of one, and a full
+refresh of all three layers to migrate. Worth it: the catalog now
+reads the way a production medallion catalog reads, and the old
+prefixed tables were dropped so no stale copies survive.
+
 ### 2026-12-15 - (h) Bonus scope: grants and dashboard spec before Genie polish
 
 Of the bonus options, Unity Catalog grants and table comments give
@@ -282,9 +312,10 @@ for a real client:
   comparison step to ingestion (listing plus header diff against the
   manifest) that alerts before the pipeline runs, instead of letting
   the pipeline be the thing that discovers drift.
-- Layer separation: as noted in Architecture, Free Edition uses one
-  pipeline target schema with name prefixes. Production gets three
-  schemas with separate grants, and the pipeline split to match.
+- Layer separation: delivered as three pipelines and three schemas
+  (Decision Log j). What production adds on top is per-schema grants
+  (read-only analysts on gold only), which this Free Edition
+  workspace cannot apply - see the grants note in the Run log.
 - Data volume: this dataset is tiny (a few MB). The design (manifest
   skip, dedup, Delta) scales to far larger BLS-style feeds, but at
   real volume I would switch Bronze ingestion to Auto Loader /
@@ -410,7 +441,9 @@ it. That is also why the validation step queries the Gold tables
 and compares values, instead of trusting run status.
 
 Free Edition shaped the deployment, and I would rather name that
-than hide it. One target schema, so the layers are name-prefixed
+than hide it. The first deployment used one target schema with
+name-prefixed tables (replaced the next day by three pipelines and
+three schemas, Decision Log j), and grants that need an account-level
 tables in the gold schema; grants that need an account-level
 group, documented in the SQL file but not applicable to a
 workspace-local group. Both are recorded in the run log with the
@@ -791,3 +824,28 @@ Databricks CLI v1.31.0 from the Mac, profile "rearc" (OAuth).
   eligibility, LEFT JOIN), landing-level idempotency, local-first
   rehearsal, the three deployment defects, and the Free Edition
   compromises, each with the reasoning as it happened.
+- 2026-12-18: Medallion refactor (Decision j) deployed and verified.
+  Bundle redeployed as three pipelines (old single pipeline
+  deleted); the chained job rearc-quest-all (ingest -> bronze ->
+  silver -> gold) ran SUCCESS in 3m07s. Live validation against the
+  new layout PASSED: bronze 6 tables, silver 3, gold 3;
+  bronze.bls_observations 138,729 rows, silver.bls_observations
+  92,449, silver.population 11; Q1/Q2/Q3 all match the hand-computed
+  answers. One validation lesson: Q2 PRS30006032 summed_value is
+  stored as 14.599999999999998 - floating-point summation order
+  differs between pipeline runs, so comparisons need a tolerance
+  (validate_gold.py already uses 0.01; my first ad-hoc check used
+  exact equality and failed on a correct table). The 12 old
+  name-prefixed tables in workspace.gold were dropped; the gold
+  schema now holds exactly q1_population_stats,
+  q2_best_year_per_series, q3_series_q01_population, with comments
+  and tags re-applied.
+- 2026-12-18: AI bonus built: an AI/BI Genie space over the Gold
+  tables (plus silver.population and silver.bls_series), with
+  instructions encoding the project's judgement calls and four
+  sample questions. Created through the Genie API (three format
+  lessons: warehouse_id is required, tables must be sorted by
+  identifier, sample questions and instructions need 32-hex ids).
+  Test question answered correctly from the live Gold table with
+  both stddev flavours. Definition saved as docs/genie_space.json;
+  details in docs/bonus_dashboard_genie.md.

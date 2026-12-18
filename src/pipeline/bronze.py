@@ -54,7 +54,7 @@ def _read_tsv(path, schema):
 
 
 @dp.materialized_view(comment="Bronze: every BLS observation file landed in the Volume, as-is.")
-def bronze_bls_observations():
+def bls_observations():
     # Both data files are landed here on purpose:
     # pr.data.0.Current (recent periods) and pr.data.1.AllData (full history).
     # Silver reads AllData only, so Current rows are never double-counted.
@@ -63,30 +63,30 @@ def bronze_bls_observations():
 
 
 @dp.materialized_view(comment="Bronze: pr.series, the series catalogue with human-readable titles.")
-def bronze_bls_series():
+def bls_series():
     return _read_tsv(f"{LANDING}/bls/pr.series", SERIES_SCHEMA)
 
 
 @dp.materialized_view(comment="Bronze: pr.sector dimension (3000 = Manufacturing, and so on).")
-def bronze_dim_sector():
+def dim_sector():
     schema = "sector_code STRING, sector_name STRING, display_level STRING, selectable STRING, sort_sequence STRING"
     return _read_tsv(f"{LANDING}/bls/pr.sector", schema)
 
 
 @dp.materialized_view(comment="Bronze: pr.measure dimension (03 = Hours worked, and so on).")
-def bronze_dim_measure():
+def dim_measure():
     schema = "measure_code STRING, measure_text STRING, display_level STRING, selectable STRING, sort_sequence STRING"
     return _read_tsv(f"{LANDING}/bls/pr.measure", schema)
 
 
 @dp.materialized_view(comment="Bronze: pr.duration dimension (3 = Index (2017=100), and so on).")
-def bronze_dim_duration():
+def dim_duration():
     schema = "duration_code STRING, duration_text STRING, display_level STRING, selectable STRING, sort_sequence STRING"
     return _read_tsv(f"{LANDING}/bls/pr.duration", schema)
 
 
 @dp.materialized_view(comment="Bronze: full DataUSA population API response, data array only.")
-def bronze_population():
+def population():
     # The landed file is the complete API JSON (annotations, page, columns,
     # data). Bronze exposes the data array as rows; the raw file stays in
     # the Volume untouched for audit.

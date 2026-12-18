@@ -1,11 +1,11 @@
 """Gold layer, PySpark DataFrame API versions.
 
 Primary versions in this file (they create the Gold tables):
-- Q1 gold_q1_population_stats          (PySpark primary)
-- Q3 gold_q3_series_q01_population     (PySpark primary)
+- Q1 q1_population_stats               (PySpark primary)
+- Q3 q3_series_q01_population          (PySpark primary)
 
 Alternative version in this file (a temporary view, for comparison):
-- Q2 gold_q2_best_year_per_series_alt_pyspark
+- Q2 q2_best_year_per_series_alt_pyspark
 
 The SQL counterparts live in gold_sql.py and in sql/. Each question is
 implemented in BOTH languages, as the brief requires. Only the primary
@@ -36,6 +36,9 @@ from _compat import get_spark  # noqa: E402
 
 spark = get_spark()
 
+# Upstream layer lives in its own schema; read it fully qualified.
+CATALOG = spark.conf.get("rearc.catalog", "workspace")
+
 TARGET_SERIES = "PRS30006032"
 TARGET_PERIOD = "Q01"
 
@@ -53,8 +56,8 @@ TARGET_PERIOD = "Q01"
         "stddev_pop DOUBLE COMMENT 'Population standard deviation (Spark STDDEV_POP, n)'"
     ),
 )
-def gold_q1_population_stats():
-    population = spark.read.table("silver_population").filter(
+def q1_population_stats():
+    population = spark.read.table(f"{CATALOG}.silver.population").filter(
         F.col("year").between(2013, 2018)
     )
     return population.agg(
@@ -83,11 +86,11 @@ def gold_q1_population_stats():
         "NULL where the API has no value'"
     ),
 )
-def gold_q3_series_q01_population():
-    observations = spark.read.table("silver_bls_observations").filter(
+def q3_series_q01_population():
+    observations = spark.read.table(f"{CATALOG}.silver.bls_observations").filter(
         (F.col("series_id") == TARGET_SERIES) & (F.col("period") == TARGET_PERIOD)
     )
-    population = spark.read.table("silver_population").select("year", "population")
+    population = spark.read.table(f"{CATALOG}.silver.population").select("year", "population")
 
     # LEFT join on purpose: BLS has rows for years the population API
     # does not cover (2020, 2025, 2026). Those rows stay, population is
@@ -107,8 +110,8 @@ def gold_q3_series_q01_population():
 @dp.temporary_view(
     comment="Gold Q2 alternative (PySpark): best year per series. Primary is SQL."
 )
-def gold_q2_best_year_per_series_alt_pyspark():
-    quarters_only = spark.read.table("silver_bls_observations").filter(
+def q2_best_year_per_series_alt_pyspark():
+    quarters_only = spark.read.table(f"{CATALOG}.silver.bls_observations").filter(
         F.col("period").isin("Q01", "Q02", "Q03", "Q04")
     )
     yearly = quarters_only.groupBy("series_id", "year").agg(
@@ -132,7 +135,7 @@ def gold_q2_best_year_per_series_alt_pyspark():
     # final select simply does not pick rank, and aliases year.
     # Found by the local spark-pipelines run, 2026-12-15.
     best = ranked.filter(F.col("rank") == 1)
-    labels = spark.read.table("silver_bls_series").select("series_id", "series_label")
+    labels = spark.read.table(f"{CATALOG}.silver.bls_series").select("series_id", "series_label")
     return best.join(labels, on="series_id", how="left").select(
         "series_id",
         "series_label",

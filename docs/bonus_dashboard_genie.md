@@ -1,9 +1,23 @@
 # Bonus: Lakeview dashboard and Genie space on the Gold layer
 
-Status: specification, ready to build in the Databricks workspace.
-Build time once the Gold tables exist: about 30 minutes.
-Both are built on Gold only. A non-technical stakeholder never needs
-to see Bronze, Silver, or a BLS series code without its label.
+Status: the Genie space is BUILT and verified live (2026-12-18);
+the Lakeview dashboard remains a specification below.
+Genie space: "Rearc Data Quest - BLS Productivity and US
+Population", space id 01f1fb19094b118a9f404bf08ec81e56,
+https://dbc-23ee5bc9-bf5e.cloud.databricks.com/genie/rooms/01f1fb19094b118a9f404bf08ec81e56?o=1780257950938249
+It sits over the three Gold tables plus silver.population and
+silver.bls_series, carries instructions encoding this project's
+judgement calls (Q05 is not a quarter, report both stddevs, flag
+partial years, 2020 population is genuinely absent), and ships
+with four sample questions. The full serialized space definition
+is in docs/genie_space.json, so it can be recreated from the repo.
+Verified by asking it the Q1 question through the API: it queried
+workspace.gold.q1_population_stats and answered 322,069,808 with
+sample stddev 4,158,441 and population stddev 3,796,119 - the
+validated Gold values, both flavours, as instructed.
+The dashboard below is built on Gold only. A non-technical
+stakeholder never needs to see Bronze, Silver, or a BLS series
+code without its label.
 
 ## Who this is for
 
@@ -18,12 +32,12 @@ tables from the `gold` schema as datasets, then add these tiles.
 
 | Tile | Type | Dataset / fields | Answers |
 |---|---|---|---|
-| Population headline | Counter | gold_q1: mean_population, stddev_sample | What was the average US population in 2013-2018, and how much did it vary? |
-| Population by year | Bar chart | gold_q3: year, population (2013-2024 rows only) | How did population grow year by year? |
-| Q01 hours-worked change | Line chart | gold_q3: year, value | How did Manufacturing hours worked move each Q1? |
-| Best year explorer | Table + filter | gold_q2: series_label, best_year, summed_value, is_complete_year, filter on series_label | What was the strongest year for any measure I pick? |
-| Partial-year callout | Text + table | gold_q2 where is_complete_year = false | Which "best years" rest on fewer than 4 quarters, so I should read them with care? |
-| Sector comparison | Bar chart | gold_q2 joined back to silver series sector, top summed_value per sector | Which sectors peak most strongly? |
+| Population headline | Counter | gold.q1_population_stats: mean_population, stddev_sample | What was the average US population in 2013-2018, and how much did it vary? |
+| Population by year | Bar chart | gold.q3_series_q01_population: year, population (2013-2024 rows only) | How did population grow year by year? |
+| Q01 hours-worked change | Line chart | gold.q3_series_q01_population: year, value | How did Manufacturing hours worked move each Q1? |
+| Best year explorer | Table + filter | gold.q2_best_year_per_series: series_label, best_year, summed_value, is_complete_year, filter on series_label | What was the strongest year for any measure I pick? |
+| Partial-year callout | Text + table | gold.q2_best_year_per_series where is_complete_year = false | Which "best years" rest on fewer than 4 quarters, so I should read them with care? |
+| Sector comparison | Bar chart | gold.q2_best_year_per_series joined back to silver series sector, top summed_value per sector | Which sectors peak most strongly? |
 
 Filters: series_label search, sector, best_year range.
 Refresh: set the dashboard to refresh after the pipeline job finishes

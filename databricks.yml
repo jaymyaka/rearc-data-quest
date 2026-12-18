@@ -46,24 +46,57 @@ variables:
 
 resources:
   pipelines:
-    rearc_pipeline:
-      name: "rearc-quest-pipeline-${var.catalog}"
+    # Medallion layout: one pipeline per layer, each targeting its own
+    # schema (bronze / silver / gold in the catalog). Table names carry
+    # no layer prefix - the schema is the layer. Cross-layer reads are
+    # fully qualified (workspace.bronze.*, workspace.silver.*) in the
+    # pipeline code, with the catalog passed as rearc.catalog.
+    bronze_pipeline:
+      name: "rearc-quest-bronze-${var.catalog}"
       catalog: ${var.catalog}
-      # SDP pipelines write each layer into its own schema. The pipeline
-      # uses the target schema per dataset via the default schema plus
-      # schema-qualified names in a full deployment; on Free Edition the
-      # datasets land in the gold target schema and are organised by
-      # their bronze_ / silver_ / gold_ name prefixes. See PROCESS.md.
+      schema: ${var.bronze_schema}
+      serverless: true
+      continuous: false
+      configuration:
+        rearc.landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+        rearc.catalog: ${var.catalog}
+      libraries:
+        - glob:
+            include: ./src/pipeline/bronze.py
+        - glob:
+            include: ./src/pipeline/_compat.py
+      edition: ADVANCED
+
+    silver_pipeline:
+      name: "rearc-quest-silver-${var.catalog}"
+      catalog: ${var.catalog}
+      schema: ${var.silver_schema}
+      serverless: true
+      continuous: false
+      configuration:
+        rearc.catalog: ${var.catalog}
+      libraries:
+        - glob:
+            include: ./src/pipeline/silver.py
+        - glob:
+            include: ./src/pipeline/_compat.py
+      edition: ADVANCED
+
+    gold_pipeline:
+      name: "rearc-quest-gold-${var.catalog}"
+      catalog: ${var.catalog}
       schema: ${var.gold_schema}
       serverless: true
       continuous: false
-      # No per-pipeline "development" flag: it is deprecated. Deployment
-      # mode comes from the target (mode: development / production below).
       configuration:
-        rearc.landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
+        rearc.catalog: ${var.catalog}
       libraries:
         - glob:
-            include: ./src/pipeline/**
+            include: ./src/pipeline/gold_sql.py
+        - glob:
+            include: ./src/pipeline/gold_pyspark.py
+        - glob:
+            include: ./src/pipeline/_compat.py
       edition: ADVANCED
 
   jobs:
@@ -84,16 +117,8 @@ resources:
         - name: landing_path
           default: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
 
-    pipeline_job:
-      name: "rearc-quest-run-pipeline"
-      tasks:
-        - task_key: refresh_pipeline
-          pipeline_task:
-            pipeline_id: ${resources.pipelines.rearc_pipeline.id}
-            full_refresh: false
-
     rearc_quest_all:
-      name: "rearc-quest-all (ingest, then pipeline)"
+      name: "rearc-quest-all (ingest, bronze, silver, gold)"
       tasks:
         - task_key: ingest
           notebook_task:
@@ -101,11 +126,23 @@ resources:
             base_parameters:
               landing_path: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
           environment_key: serverless_env
-        - task_key: refresh_pipeline
+        - task_key: refresh_bronze
           depends_on:
             - task_key: ingest
           pipeline_task:
-            pipeline_id: ${resources.pipelines.rearc_pipeline.id}
+            pipeline_id: ${resources.pipelines.bronze_pipeline.id}
+            full_refresh: false
+        - task_key: refresh_silver
+          depends_on:
+            - task_key: refresh_bronze
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver_pipeline.id}
+            full_refresh: false
+        - task_key: refresh_gold
+          depends_on:
+            - task_key: refresh_silver
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.gold_pipeline.id}
             full_refresh: false
       environments:
         - environment_key: serverless_env

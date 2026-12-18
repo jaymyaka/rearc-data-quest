@@ -4,8 +4,8 @@ Run inside Databricks (notebook or job) after the pipeline has run:
 
     python validate_gold.py --catalog workspace
 
-It reads gold_q1_population_stats, gold_q2_best_year_per_series and
-gold_q3_series_q01_population and prints PASS or FAIL per question,
+It reads q1_population_stats, q2_best_year_per_series and
+q3_series_q01_population and prints PASS or FAIL per question,
 with the actual value next to the expected one. Exit code is 0 only if
 every check passes, so it can gate a deployment or a screenshot session.
 
@@ -51,14 +51,14 @@ def main():
     prefix = f"{args.catalog}.{args.gold_schema}"
 
     print("== Q1: population stats 2013-2018 ==")
-    q1 = spark.table(f"{prefix}.gold_q1_population_stats").collect()[0]
+    q1 = spark.table(f"{prefix}.q1_population_stats").collect()[0]
     check("Q1 mean_population", q1["mean_population"], Q1["mean_population"])
     check("Q1 stddev_sample", q1["stddev_sample"], Q1["stddev_sample"])
     check("Q1 stddev_pop", q1["stddev_pop"], Q1["stddev_pop"])
     check_equal("Q1 years_included", int(q1["years_included"]), Q1["years_included"])
 
     print("== Q2: best year per series ==")
-    q2 = spark.table(f"{prefix}.gold_q2_best_year_per_series")
+    q2 = spark.table(f"{prefix}.q2_best_year_per_series")
     check_equal("Q2 series count", q2.count(), Q2_SERIES_COUNT)
     rows = {row["series_id"]: row for row in q2.collect()}
     for series_id, (year, total, quarters, complete) in Q2_SPOT_CHECKS.items():
@@ -76,7 +76,7 @@ def main():
             failures.append(f"{series_id} label")
 
     print("== Q3: PRS30006032 Q01 with population ==")
-    q3 = spark.table(f"{prefix}.gold_q3_series_q01_population")
+    q3 = spark.table(f"{prefix}.q3_series_q01_population")
     check_equal("Q3 row count", q3.count(), Q3_ROW_COUNT)
     by_year = {int(row["year"]): row for row in q3.collect()}
     for year, (value, population) in Q3_SPOT_CHECKS.items():

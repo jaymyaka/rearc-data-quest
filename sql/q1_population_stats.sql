@@ -10,6 +10,6 @@ SELECT
   AVG(population) AS mean_population,
   STDDEV(population) AS stddev_sample,
   STDDEV_POP(population) AS stddev_pop
-FROM silver_population
+FROM workspace.silver.population
 WHERE year BETWEEN 2013 AND 2018;
 -- Expected: mean 322069808, stddev_sample 4158441.04, stddev_pop 3796119.94

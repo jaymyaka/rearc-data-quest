@@ -10,8 +10,8 @@ SELECT
   o.period,
   o.value,
   p.population
-FROM silver_bls_observations o
-LEFT JOIN silver_population p
+FROM workspace.silver.bls_observations o
+LEFT JOIN workspace.silver.population p
   ON p.year = o.year
 WHERE o.series_id = 'PRS30006032'
   AND o.period = 'Q01'

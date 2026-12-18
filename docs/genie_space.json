@@ -1,0 +1,79 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "question": [
+          "What was the average US population between 2013 and 2018, and how much did it vary?"
+        ],
+        "id": "26660f2ddfc74301abca9b879657a693"
+      },
+      {
+        "question": [
+          "What was the best year for Manufacturing hours worked, and was it a complete year?"
+        ],
+        "id": "0a733eb04eb647c19ba39979464d757d"
+      },
+      {
+        "question": [
+          "For series PRS30006032, show the Q01 value and population by year. Which years have no population?"
+        ],
+        "id": "c17a40080833429eaec1bd77ac9d52bc"
+      },
+      {
+        "question": [
+          "How many series have a best year based on fewer than 4 quarters?"
+        ],
+        "id": "af3ae857d7c544bbb9e23af97ea980c9"
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "workspace.gold.q1_population_stats",
+        "description": [
+          "Gold Q1: mean and standard deviation (sample and population) of annual US population, 2013-2018. One row."
+        ]
+      },
+      {
+        "identifier": "workspace.gold.q2_best_year_per_series",
+        "description": [
+          "Gold Q2: one row per BLS series (283 series) with its best year (largest sum of value across Q01-Q04), the summed value, quarters_in_year and is_complete_year flags, and a human-readable series_label."
+        ]
+      },
+      {
+        "identifier": "workspace.gold.q3_series_q01_population",
+        "description": [
+          "Gold Q3: series PRS30006032, period Q01, one row per year 1988-2026 with the BLS value and that year's US population. Population is NULL where the DataUSA API has no value (notably 2020)."
+        ]
+      },
+      {
+        "identifier": "workspace.silver.bls_series",
+        "description": [
+          "Silver: BLS series catalogue with sector, measure and duration names and the human-readable series title."
+        ]
+      },
+      {
+        "identifier": "workspace.silver.population",
+        "description": [
+          "Silver: annual US population by year from the DataUSA API (2013-2024, 2020 missing)."
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "c3aeed4161bd4dff8155947c2d0ff74a",
+        "content": [
+          "This space answers questions about the Rearc Data Quest Gold tables: BLS Major Sector Productivity (PR survey) and US population from DataUSA.",
+          "Q05 in the BLS data is the annual average, not a quarter; Gold Q2 already excludes it. Never re-add Q05 rows when reasoning about quarterly sums.",
+          "For population standard deviation, report both stddev_sample and stddev_pop when asked - the brief did not specify which one.",
+          "A best year with is_complete_year = false rests on fewer than 4 quarters; mention that caveat when presenting such a year as the answer.",
+          "Population for 2020 does not exist in the source API; a NULL population for 2020 is correct, not missing data to estimate."
+        ]
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@ WITH yearly AS (
     year,
     SUM(value) AS summed_value,
     COUNT(DISTINCT period) AS quarters_in_year
-  FROM silver_bls_observations
+  FROM workspace.silver.bls_observations
   WHERE period IN ('Q01', 'Q02', 'Q03', 'Q04')
   GROUP BY series_id, year
 ),
@@ -31,7 +31,7 @@ SELECT
   r.quarters_in_year,
   (r.quarters_in_year = 4) AS is_complete_year
 FROM ranked r
-LEFT JOIN silver_bls_series s
+LEFT JOIN workspace.silver.bls_series s
   ON s.series_id = r.series_id
 WHERE r.rank = 1;
 -- Spot check: PRS30006032 -> 1994, 14.6, 4 quarters
