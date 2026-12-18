@@ -99,19 +99,21 @@ databricks bundle deploy -t dev
 # Dedicated catalog instead of the Free Edition default:
 # databricks bundle deploy -t dev --var="catalog=rearc_quest"
 
-# 3. Run ingestion, then the pipeline, as one job
+# 3. Run ingestion, then the three layer pipelines, as one job
 databricks bundle run -t dev rearc_quest_all
 
 # 4. (Optional, in a notebook) grants, comments and tags for Gold
 # Run sql/grants_and_metadata.sql as a catalog admin.
 ```
 
-The pipeline can also be refreshed on its own from the workspace UI
-(Pipelines, rearc-quest-pipeline) after the first deploy.
+Each layer pipeline can also be refreshed on its own from the
+workspace UI (Pipelines: rearc-quest-bronze / -silver / -gold)
+after the first deploy.
 
-Production target: `databricks bundle deploy -t prod`. It deploys the
-same code with `development: false` on the pipeline and the dedicated
-catalog variable. See the CI section below for how prod is gated.
+Production target: `databricks bundle deploy -t prod`. It deploys
+the same code to the dedicated catalog variable, with the target
+mode set to production. See the CI section below for how prod is
+gated.
 
 ## Validate the answers
 
