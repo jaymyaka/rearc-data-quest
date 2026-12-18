@@ -343,28 +343,88 @@ Here is exactly how AI was used on this quest:
 
 ---
 
-## 5. Retrospective
+## 5. Approach, reasoning and retrospective
 
-Status: IN PROGRESS - DRAFT. This section will be finalised after
-the workspace deployment and pipeline run, and Jay will replace the
-draft notes below with his own words before submission.
+How I worked through this, in the order I actually did it, and the
+assumptions I made where the brief left room.
 
-Draft notes so far:
+Start with the answers, not the code. Before writing any pipeline
+code I downloaded the two sources by hand and computed all three
+answers with plain Python (standard library only, no Spark). That
+gave me an independent set of expected values to test everything
+against later. It felt slow for about an hour; it paid for itself
+every day after, because every later disagreement between two runs
+was a code question, not a "which number is even right" question.
+The pipeline never grades its own homework in this project: local
+Spark, the Mac SDP run and the live Databricks run were all checked
+against numbers computed outside Spark entirely.
 
-- Hardest to get right (draft): the two traps that produce wrong
-  answers with no error anywhere - Q05 inflating the Q2 sums, and
-  Current duplicating AllData rows. Both pass every schema check and
-  only show up if you read pr.txt and compare the files. The lesson
-  that generalises: on a new feed, the documentation files in the
-  same folder as the data are part of the data.
-- Also hard (draft): the stddev ambiguity in Q1. There is no way to
-  know which flavour the reviewer expects, so the defensible move is
-  to ship both, labelled, and say why.
-- Still open at draft time: confirming SDP behaviour on Free Edition
-  (single target schema, serverless pipeline limits). The import
-  question is settled: pyspark.pipelines with the Spark 4.3.0 API
-  (Decision (i)); the legacy dlt idioms the scaffold started with
-  are gone.
+Read the documentation files as data. The two defects that would
+have produced wrong answers with no error anywhere both came from
+the folder itself: pr.period defines Q05 as the annual average (so
+summing it double-counts Q2), and pr.data.0.Current is a subset of
+pr.data.1.AllData (so unioning them double-counts everything). Both
+pass every schema check. They only show up if you read pr.txt and
+compare the files before modelling. Assumption I made explicit:
+where the brief and the data disagree, the data dictionary wins,
+and the disagreement gets written down (Decision Log a and e).
+
+Where the brief is ambiguous, ship the ambiguity, labelled. Q1
+says "standard deviation" without saying sample or population, so
+Gold carries both, named stddev_sample and stddev_pop. Q2 says
+"best year" with no completeness rule, so partial years compete -
+and Gold carries quarters_in_year and is_complete_year so a reader
+who disagrees with me can filter instead of re-running. Q3 says
+"where available", so it is a LEFT JOIN and 2020 stays visible with
+a NULL population; an inner join would have deleted exactly the
+row that makes the exercise interesting. In each case I followed
+the brief literally and exposed the judgement call as a column or
+a second output rather than burying it in code.
+
+Idempotency is a property of the landing, not the pipeline. The
+ingestion lists the BLS folder dynamically (no hardcoded file
+names), hashes what it lands, and keeps a manifest in the Volume;
+a re-run that downloads nothing is the success case, and I ran it
+twice locally and checked the second run skipped all 13 files.
+Files that vanish at the source are logged, never deleted: landed
+history is not mine to rewrite silently.
+
+Rehearse locally, then deploy. Everything ran end to end on a
+local Spark 4.3.0 install first (including a real spark-pipelines
+run of the actual SDP code), because a Databricks workspace is a
+bad place to discover a parsing bug. That rehearsal caught two
+real defects before Databricks ever saw the code: the BLS listing
+parser missing the live site's uppercase HREF format, and a JSON
+number-to-string cast producing scientific notation that failed a
+Silver cast under ANSI mode. The Databricks deployment then caught
+three more, all in the "platform behaves differently than the
+file suggests" class: notebook markdown needs %md plus a COMMAND
+separator or the whole file becomes one markdown cell and the job
+succeeds having run nothing; pipeline library globs reject a
+single asterisk; and the pipeline development flag is deprecated
+in favour of target deployment modes. The 11-second "successful"
+ingestion run was the most instructive failure of the project:
+a green checkmark is evidence about exit codes, not about work
+done, so I verified the Volume contents directly before believing
+it. That is also why the validation step queries the Gold tables
+and compares values, instead of trusting run status.
+
+Free Edition shaped the deployment, and I would rather name that
+than hide it. One target schema, so the layers are name-prefixed
+tables in the gold schema; grants that need an account-level
+group, documented in the SQL file but not applicable to a
+workspace-local group. Both are recorded in the run log with the
+production shape described next to the compromise.
+
+What I would do differently: define the Gold column comments in
+the pipeline from the start (materialized views cannot take them
+afterwards with ALTER TABLE, so they went in as MV schema
+definitions and needed a refresh), and write the notebook-source
+separators into the ingestion file on day one instead of learning
+the conversion rules from a failed run. What I would not change:
+computing the answers first. Every other decision in this project
+got easier because the ground truth existed before the pipeline
+did.
 
 ---
 
@@ -724,3 +784,10 @@ Databricks CLI v1.31.0 from the Mac, profile "rearc" (OAuth).
   statements are documented and ready in the SQL file but not
   applied. This is the same class of Free Edition compromise as the
   single target schema, and is stated here rather than papered over.
+- 2026-12-18: Section 5 rewritten as "Approach, reasoning and
+  retrospective" at the reviewer's request for approach and
+  assumptions alongside results: answers-first validation, the
+  pr.txt traps, labelled ambiguity (both stddevs, partial-year
+  eligibility, LEFT JOIN), landing-level idempotency, local-first
+  rehearsal, the three deployment defects, and the Free Edition
+  compromises, each with the reasoning as it happened.
