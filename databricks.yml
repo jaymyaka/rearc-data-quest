@@ -168,5 +168,6 @@ targets:
     mode: production
     workspace:
       host: https://dbc-23ee5bc9-bf5e.cloud.databricks.com
+      root_path: /Workspace/Users/jayapal.myaka99@gmail.com/.bundle/${bundle.name}/${bundle.target}
     variables:
       catalog: rearc_quest

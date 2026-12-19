@@ -301,3 +301,13 @@ What I would not change: computing the answers first.
   idempotency intact), bundle redeployed with both packages as job
   dependencies, workspace ingest job SUCCESS against the live
   Volume manifest.
+- 2026-12-18 (prod): I deployed the prod target (production mode,
+  dedicated rearc_quest catalog) and ran the full job end to end:
+  ingest, bronze, silver, gold, all SUCCESS in about 3 minutes.
+  I validated the prod Gold tables against the answers I computed
+  from the raw sources before writing pipeline code: Q1 exact,
+  Q2 283 series with both spot checks matching, Q3 39 rows with
+  28 NULL-population years. I also created the Genie space against
+  the prod tables. The screenshots in docs/screenshots/ are from
+  this prod run. One fix along the way: production mode needs an
+  explicit workspace.root_path in the bundle, which I added.
