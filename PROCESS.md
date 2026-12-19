@@ -131,6 +131,27 @@ into three pipelines and three schemas and dropped the prefixes
 refresh to migrate. The combined job chaining the layers makes
 layer-level reruns and per-schema grants natural.
 
+(k) pydantic where it earns its place; dbt and Great Expectations
+considered and not adopted (2026-12-18). Ingestion now validates its
+configuration with pydantic-settings (REARC_* environment, URLs and
+contact email checked at startup) and its two external artifacts
+with pydantic contracts: the Volume manifest (SHA-256 format, sizes,
+per-file entries) and the population API response (non-empty data,
+plausible years, positive populations). Bad config or a changed API
+shape now fails at the boundary with a named error. Six new unit
+tests pin the contracts (23 total). One deployment fact: serverless
+preinstalls pydantic but not pydantic-settings, so both are declared
+as job dependencies in the bundle. Great Expectations would
+duplicate what the pipeline already does - Lakeflow expectations
+guard Silver with live pass/fail metrics, and validate_gold.py
+checks Gold against hand-computed answers - so a second DQ
+framework adds weight, not coverage. dbt would mean modelling Gold
+twice (the brief asks for a Spark Declarative Pipeline with
+expectations); two engines producing the same tables is a
+maintenance liability, not added value. If this were a SQL-first
+warehouse team I would pick dbt for Gold and say so; here SDP is
+the right tool and the honest answer is one engine, done well.
+
 ---
 
 ## 3. Trade-offs
@@ -273,3 +294,10 @@ What I would not change: computing the answers first.
   details in docs/bonus_genie.md.
 - 2026-12-18: Docs trimmed to the essentials at review (this
   revision); earlier long-form run notes are in git history.
+- 2026-12-18: pydantic + pydantic-settings adopted in ingestion
+  (Decision k): settings validated from REARC_* env, manifest and
+  population API parsed through pydantic contracts, 6 new tests
+  (23 passed), local ingest re-run clean (all files skipped,
+  idempotency intact), bundle redeployed with both packages as job
+  dependencies, workspace ingest job SUCCESS against the live
+  Volume manifest.

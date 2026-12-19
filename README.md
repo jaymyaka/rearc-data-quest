@@ -60,6 +60,7 @@ The pipeline code is written against one exact Spark API surface:
 | Python | 3.10 to 3.13 | pyspark 4.3.0 fails to import on Python 3.9. Locally validated on 3.12 (VM) and 3.13 (Mac). |
 | Databricks | Serverless | The bundle pins no cluster runtime: Databricks serverless runs its own managed Spark runtime. The same `pyspark.pipelines` module there also provides the Lakeflow expectations (see `src/pipeline/_compat.py`). |
 | pandas (local only) | >=2.2, <3.0 | Capped in the `spark` extra in pyproject.toml: PySpark 4.3 warns it does not yet fully support pandas >= 3.0 and recommends pandas < 3.0. |
+| pydantic + pydantic-settings | >=2.9 / >=2.6 | Ingestion only: validated configuration (REARC_* env) and data contracts for the Volume manifest and the population API response, in src/ingestion/ingest.py. Declared as job dependencies in databricks.yml (pydantic-settings is not preinstalled on serverless). |
 | CI actions | checkout v7, setup-python v7, databricks/setup-cli v1.31.0 | Current Node 24 majors; setup-cli is pinned to a release tag, not `@main`. See PROCESS.md for the 2026-12-15 deprecation audit. |
 
 One API fact worth knowing: data-quality expectations

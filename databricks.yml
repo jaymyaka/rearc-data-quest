@@ -113,6 +113,11 @@ resources:
         - environment_key: serverless_env
           spec:
             environment_version: "4"
+            # pydantic is preinstalled on serverless; pydantic-settings
+            # is not, so the job declares both ingestion dependencies.
+            dependencies:
+              - "pydantic>=2.9"
+              - "pydantic-settings>=2.6"
       parameters:
         - name: landing_path
           default: /Volumes/${var.catalog}/${var.volume_schema}/${var.volume_name}
@@ -148,6 +153,9 @@ resources:
         - environment_key: serverless_env
           spec:
             environment_version: "4"
+            dependencies:
+              - "pydantic>=2.9"
+              - "pydantic-settings>=2.6"
 
 targets:
   dev:

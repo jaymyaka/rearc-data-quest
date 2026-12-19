@@ -25,7 +25,7 @@ jobs:
           # ever installs it, pin pyspark==4.3.0 as in pyproject.toml.
           python-version: "3.12"
       - name: Install dev tools
-        run: pip install "pytest>=9" "ruff>=0.17.7" "requests>=2.32"
+        run: pip install "pytest>=9" "ruff>=0.17.7" "requests>=2.32" "pydantic>=2.9" "pydantic-settings>=2.6"
       - name: Lint
         run: ruff check src tests
       - name: Unit tests (pure logic, no Spark needed)

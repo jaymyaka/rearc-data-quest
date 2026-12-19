@@ -9,7 +9,7 @@ description = "Rearc Data Quest: BLS productivity and US population on Databrick
 # Spark 4.3 needs Python 3.10 or later: pyspark 4.3.0 source itself
 # uses 3.10+ syntax and fails to import on 3.9.
 requires-python = ">=3.10"
-dependencies = ["requests>=2.32"]
+dependencies = ["requests>=2.32", "pydantic>=2.9", "pydantic-settings>=2.6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9", "ruff>=0.17.7"]

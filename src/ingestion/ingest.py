@@ -21,41 +21,95 @@
 
 import hashlib
 import json
-import os
 import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 # --------------------------------------------------------------------------
-# Configuration. In Databricks these come from bundle variables, which the
-# job passes as environment variables / widgets. Defaults are for the dev
-# target on Free Edition and are safe to run as-is.
+# Configuration, validated at startup by pydantic-settings. Values come
+# from REARC_* environment variables (the bundle job sets them); defaults
+# are for the dev target on Free Edition and are safe to run as-is. A bad
+# value (a malformed URL, a retry count of 0, a contact string that is
+# not an email) fails the run immediately with a named error, instead of
+# surfacing later as a confusing HTTP or path failure.
 # --------------------------------------------------------------------------
-BLS_BASE_URL = os.environ.get(
-    "REARC_BLS_BASE_URL", "https://download.bls.gov/pub/time.series/pr/"
-)
-POPULATION_API_URL = os.environ.get(
-    "REARC_POPULATION_API_URL",
-    "https://honolulu-api.datausa.io/tesseract/data.jsonrecords"
-    "?cube=acs_yg_total_population_1&drilldowns=Year%2CNation"
-    "&locale=en&measures=Population",
-)
-CONTACT_EMAIL = os.environ.get("REARC_CONTACT_EMAIL", "jayapal.myaka02@gmail.com")
-CATALOG = os.environ.get("REARC_CATALOG", "workspace")
+class IngestSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="REARC_", extra="ignore")
 
-# BLS data access policy: BLS reserves the right to block robots that do
-# not contain information that can be used to contact the owner. This
-# User-Agent is that contact information. Do not remove it.
-USER_AGENT = f"Rearc Data Quest - Jayapal Myaka ({CONTACT_EMAIL})"
+    bls_base_url: HttpUrl = "https://download.bls.gov/pub/time.series/pr/"
+    population_api_url: HttpUrl = (
+        "https://honolulu-api.datausa.io/tesseract/data.jsonrecords"
+        "?cube=acs_yg_total_population_1&drilldowns=Year%2CNation"
+        "&locale=en&measures=Population"
+    )
+    contact_email: str = "jayapal.myaka02@gmail.com"
+    catalog: str = "workspace"
+    landing_path: str | None = None
+    max_retries: int = Field(default=4, ge=1, le=10)
 
-LANDING_PATH = os.environ.get(
-    "REARC_LANDING_PATH", f"/Volumes/{CATALOG}/raw/landing"
-)
+    @field_validator("contact_email")
+    @classmethod
+    def email_must_look_like_an_email(cls, value):
+        if "@" not in value or "." not in value.split("@")[-1]:
+            raise ValueError("contact_email must be an email address")
+        return value
+
+    @property
+    def user_agent(self):
+        # BLS data access policy: BLS reserves the right to block robots
+        # that do not contain information that can be used to contact the
+        # owner. This User-Agent is that contact information.
+        return f"Rearc Data Quest - Jayapal Myaka ({self.contact_email})"
+
+    @property
+    def resolved_landing_path(self):
+        return self.landing_path or f"/Volumes/{self.catalog}/raw/landing"
+
+
+SETTINGS = IngestSettings()
+BLS_BASE_URL = str(SETTINGS.bls_base_url)
+POPULATION_API_URL = str(SETTINGS.population_api_url)
+USER_AGENT = SETTINGS.user_agent
 MANIFEST_NAME = "_manifest.json"
-MAX_RETRIES = 4
+MAX_RETRIES = SETTINGS.max_retries
+
+
+# --------------------------------------------------------------------------
+# Data contracts, validated by pydantic. The manifest in the Volume and
+# the population API response are both external state this job depends
+# on; parsing them through a model means a corrupt manifest or a changed
+# API shape fails loudly at the boundary, not silently downstream.
+# --------------------------------------------------------------------------
+class ManifestEntry(BaseModel):
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    last_modified: str | None = None
+    size: int = Field(ge=0)
+    source_url: str
+    ingested_at: str
+    records: int | None = None
+
+
+class Manifest(BaseModel):
+    files: dict[str, ManifestEntry] = {}
+    population: ManifestEntry | None = None
+
+
+class PopulationRecord(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    nation: str = Field(alias="Nation")
+    year: int = Field(alias="Year", ge=1900, le=2100)
+    population: int = Field(alias="Population", gt=0)
+
+
+class PopulationPayload(BaseModel):
+    data: list[PopulationRecord] = Field(min_length=1)
 
 
 def get_widget(name, default):
@@ -119,13 +173,17 @@ def sha256_of_bytes(content):
 def load_manifest(landing_dir):
     manifest_path = landing_dir / MANIFEST_NAME
     if manifest_path.exists():
-        return json.loads(manifest_path.read_text(encoding="utf-8"))
-    return {"files": {}, "population": {}}
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if raw.get("population") == {}:
+            raw["population"] = None  # pre-pydantic manifests used {}
+        return Manifest.model_validate(raw)
+    return Manifest()
 
 
 def save_manifest(landing_dir, manifest):
     (landing_dir / MANIFEST_NAME).write_text(
-        json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
+        json.dumps(manifest.model_dump(mode="json", exclude_none=True), indent=2, sort_keys=True),
+        encoding="utf-8",
     )
 
 
@@ -139,7 +197,7 @@ def ingest_bls(session, landing_dir, manifest):
     if not remote_files:
         raise RuntimeError("BLS listing parsed to zero files. Listing format changed?")
 
-    known = manifest.get("files", {})
+    known = manifest.files
     downloaded, skipped = [], []
 
     for name in remote_files:
@@ -154,8 +212,8 @@ def ingest_bls(session, landing_dir, manifest):
         if (
             previous
             and local_file.exists()
-            and previous.get("last_modified") == remote_modified
-            and str(previous.get("size")) == str(remote_size)
+            and previous.last_modified == remote_modified
+            and str(previous.size) == str(remote_size)
         ):
             skipped.append(name)
             continue
@@ -163,18 +221,18 @@ def ingest_bls(session, landing_dir, manifest):
         response = fetch_with_retries(session, url)
         content = response.content
         digest = sha256_of_bytes(content)
-        if previous and previous.get("sha256") == digest and local_file.exists():
+        if previous and previous.sha256 == digest and local_file.exists():
             skipped.append(name)
             continue
 
         local_file.write_bytes(content)
-        known[name] = {
-            "sha256": digest,
-            "last_modified": response.headers.get("Last-Modified", remote_modified),
-            "size": len(content),
-            "source_url": url,
-            "ingested_at": datetime.now(UTC).isoformat(),
-        }
+        known[name] = ManifestEntry(
+            sha256=digest,
+            last_modified=response.headers.get("Last-Modified", remote_modified),
+            size=len(content),
+            source_url=url,
+            ingested_at=datetime.now(UTC).isoformat(),
+        )
         downloaded.append(name)
 
     removed = sorted(set(known) - set(remote_files))
@@ -183,7 +241,7 @@ def ingest_bls(session, landing_dir, manifest):
         # not a reason to silently delete landed history.
         print(f"REMOVED AT SOURCE (kept locally, review): {name}")
 
-    manifest["files"] = known
+    manifest.files = known
     return {"downloaded": downloaded, "skipped": skipped, "removed_at_source": removed}
 
 
@@ -196,28 +254,31 @@ def ingest_population(session, landing_dir, manifest):
     response = fetch_with_retries(session, POPULATION_API_URL)
     content = response.content
     digest = sha256_of_bytes(content)
-    previous = manifest.get("population", {})
-    if previous.get("sha256") == digest and target.exists():
+    previous = manifest.population
+    if previous and previous.sha256 == digest and target.exists():
         return {"population": "skipped (unchanged)"}
 
-    # Validate it really is the shape we expect before landing it.
-    payload = json.loads(content.decode("utf-8"))
-    if "data" not in payload:
-        raise RuntimeError("Population API response has no 'data' key. API changed?")
+    # Validate it really is the shape we expect before landing it: the
+    # pydantic contract checks the data array exists, is non-empty, and
+    # every record carries a plausible year and a positive population.
+    try:
+        payload = PopulationPayload.model_validate(json.loads(content.decode("utf-8")))
+    except ValidationError as exc:
+        raise RuntimeError(f"Population API response failed its contract: {exc}") from exc
 
     target.write_bytes(content)
-    manifest["population"] = {
-        "sha256": digest,
-        "size": len(content),
-        "source_url": POPULATION_API_URL,
-        "ingested_at": datetime.now(UTC).isoformat(),
-        "records": len(payload["data"]),
-    }
-    return {"population": f"downloaded ({len(payload['data'])} records)"}
+    manifest.population = ManifestEntry(
+        sha256=digest,
+        size=len(content),
+        source_url=POPULATION_API_URL,
+        ingested_at=datetime.now(UTC).isoformat(),
+        records=len(payload.data),
+    )
+    return {"population": f"downloaded ({len(payload.data)} records)"}
 
 
 def main():
-    landing_dir = Path(get_widget("landing_path", LANDING_PATH))
+    landing_dir = Path(get_widget("landing_path", SETTINGS.resolved_landing_path))
     landing_dir.mkdir(parents=True, exist_ok=True)
     manifest = load_manifest(landing_dir)
 
