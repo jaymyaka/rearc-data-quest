@@ -5,7 +5,8 @@ stakeholder can ask questions in plain English and get answers that
 respect the same judgement calls the pipeline enforces.
 
 - Space: "Rearc Data Quest - BLS Productivity and US Population"
-- URL: https://dbc-23ee5bc9-bf5e.cloud.databricks.com/genie/rooms/01f1fb19094b118a9f404bf08ec81e56?o=1780257950938249
+- URL: https://dbc-23ee5bc9-bf5e.cloud.databricks.com/genie/rooms/01f1fb5cdd701822b93e4606615284ef?o=1780257950938249
+  (the prod space, over the rearc_quest catalog)
 - Tables: the three Gold tables, plus silver.population and
   silver.bls_series for context.
 - Definition: docs/genie_space.json holds the full serialized space,
@@ -20,7 +21,7 @@ Four sample questions ship with the space.
 
 Verified live on 2026-12-18: asked "What was the average US population
 between 2013 and 2018, and how much did it vary?", the space queried
-workspace.gold.q1_population_stats and answered 322,069,808 with sample
+rearc_quest.gold.q1_population_stats and answered 322,069,808 with sample
 standard deviation 4,158,441 and population standard deviation
 3,796,119 - the validated Gold values, both flavours, as instructed.
 A screenshot is in docs/screenshots/genie.png.

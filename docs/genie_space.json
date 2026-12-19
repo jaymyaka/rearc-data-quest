@@ -31,31 +31,31 @@
   "data_sources": {
     "tables": [
       {
-        "identifier": "workspace.gold.q1_population_stats",
+        "identifier": "rearc_quest.gold.q1_population_stats",
         "description": [
           "Gold Q1: mean and standard deviation (sample and population) of annual US population, 2013-2018. One row."
         ]
       },
       {
-        "identifier": "workspace.gold.q2_best_year_per_series",
+        "identifier": "rearc_quest.gold.q2_best_year_per_series",
         "description": [
           "Gold Q2: one row per BLS series (283 series) with its best year (largest sum of value across Q01-Q04), the summed value, quarters_in_year and is_complete_year flags, and a human-readable series_label."
         ]
       },
       {
-        "identifier": "workspace.gold.q3_series_q01_population",
+        "identifier": "rearc_quest.gold.q3_series_q01_population",
         "description": [
           "Gold Q3: series PRS30006032, period Q01, one row per year 1988-2026 with the BLS value and that year's US population. Population is NULL where the DataUSA API has no value (notably 2020)."
         ]
       },
       {
-        "identifier": "workspace.silver.bls_series",
+        "identifier": "rearc_quest.silver.bls_series",
         "description": [
           "Silver: BLS series catalogue with sector, measure and duration names and the human-readable series title."
         ]
       },
       {
-        "identifier": "workspace.silver.population",
+        "identifier": "rearc_quest.silver.population",
         "description": [
           "Silver: annual US population by year from the DataUSA API (2013-2024, 2020 missing)."
         ]
