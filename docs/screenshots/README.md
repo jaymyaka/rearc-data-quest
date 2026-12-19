@@ -9,7 +9,4 @@ validation pass, and save them in this folder with these names:
 - [ ] q1_output.png - gold.q1_population_stats contents
 - [ ] q2_output.png - gold.q2_best_year_per_series contents (first screen of rows, label column visible)
 - [ ] q3_output.png - gold.q3_series_q01_population contents
-- [ ] genie.png - (bonus) the Genie space answering a sample question (docs/bonus_dashboard_genie.md)
-- [ ] validation_pass.png - validate_gold.py output showing PASS for all three questions
-- [ ] dashboard.png - (bonus) the Lakeview dashboard from docs/bonus_dashboard_genie.md
-- [ ] deployment.png - (bonus) a successful bundle deploy / GitHub Actions run
+- [ ] genie.png - (bonus) the Genie space answering a sample question (docs/bonus_genie.md)

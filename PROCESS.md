@@ -270,6 +270,6 @@ What I would not change: computing the answers first.
   instructions encoding the judgement calls above and four sample
   questions. Test question answered correctly from live Gold with
   both stddev flavours. Definition saved as docs/genie_space.json;
-  details in docs/bonus_dashboard_genie.md.
+  details in docs/bonus_genie.md.
 - 2026-12-18: Docs trimmed to the essentials at review (this
   revision); earlier long-form run notes are in git history.

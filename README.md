@@ -29,7 +29,7 @@ flowchart LR
         GOLD["Gold<br/>q1_population_stats<br/>q2_best_year_per_series<br/>q3_series_q01_population"]
     end
     GOLD --> VAL["Validation<br/>validate_gold.py<br/>vs locally computed answers"]
-    GOLD --> DASH["Dashboard + Genie (bonus)<br/>docs/bonus_dashboard_genie.md"]
+    GOLD --> DASH["Genie space (bonus)<br/>docs/bonus_genie.md"]
     GOLD --> ANALYST["Read-only analysts<br/>SELECT on Gold only"]
 ```
 
@@ -180,7 +180,7 @@ src/validation/validate_gold.py Gold vs expected answers, PASS/FAIL per question
 src/validation/expected_answers.py  Locally computed expected values and spot checks
 sql/                            Standalone SQL for Q1, Q2, Q3 + grants/metadata
 tests/                          Local pytest suite (listing parser + Gold logic)
-docs/bonus_dashboard_genie.md   Dashboard and Genie space specification (bonus)
+docs/bonus_genie.md             Genie space bonus: what was built and how it was verified
 docs/screenshots/               Screenshot checklist for the submission
 .github/workflows/ci.yml        Lint, test, bundle validate, gated prod deploy
 ```
